@@ -1,21 +1,25 @@
-# House Price Prediction: End-to-End ML Pipeline with Feature Engineering, Model Experimentation & Stacked Learning
+# House Price Prediction using Feature Engineering, Regression Models and Stacked Learning
 
-Predicting house prices sounds simple until you realize that missing values, feature interactions, skewed targets, multicollinearity, data leakage, and encoding mistakes can quietly destroy an entire pipeline.
+Machine learning project for predicting residential house prices using the Kaggle House Prices dataset.
 
-This project goes beyond fitting a model on a dataset. It documents the full machine learning workflow: exploration, preprocessing, experimentation, debugging, model comparison, feature studies, and ensemble learning.
+The project implements a complete end-to-end workflow including exploratory analysis, leakage-free preprocessing, feature engineering, model comparison, feature studies, hybrid architectures, and stacked learning.
 
-Built on Kaggle's **House Prices: Advanced Regression Techniques** dataset.
+Final Results:
 
-Final stacked model achieved:
+Validation:
 
-🏆 Kaggle RMSLE: **0.14362**  
-📈 Validation R²: **0.913**  
-📉 RMSE: **21,789**  
-📉 MAE: **14,586**
+- RMSE: **21,701**
+- MAE: **14,346**
+- R²: **0.9137**
+
+Kaggle:
+
+- RMSLE: **0.14362**
+- Leaderboard Rank: **2885**
 
 ---
 
-## Project Goal
+## Objective
 
 Predict:
 
@@ -23,20 +27,19 @@ Predict:
 SalePrice
 ```
 
-using residential property features such as:
+using residential property features including:
 
-- Overall quality
+- Property quality
 - Living area
 - Garage information
-- Basement details
+- Basement characteristics
 - Construction year
+- Lot information
 - Neighborhood information
-- Lot characteristics
-- Structural attributes
 
 ---
 
-# Project Structure
+## Project Structure
 
 ```text
 1_EDA.ipynb
@@ -50,235 +53,353 @@ requirements.txt
 README.md
 ```
 
-The project was intentionally split into multiple notebooks to separate:
+Notebook separation:
 
-- Exploration
-- Pipeline development
-- Experimental studies
-- Ensemble methods
+- EDA
+- Preprocessing and model development
+- Feature ablation experiments
+- Stacked learning
 - Final prediction generation
-
-This structure mirrors a real ML workflow rather than a single oversized notebook.
 
 ---
 
 # Exploratory Data Analysis
 
-The project began with detailed EDA to understand the dataset before any modeling.
-
 Performed:
 
-✔ Distribution analysis  
-✔ Correlation studies  
-✔ Missing value exploration  
-✔ Outlier investigation  
-✔ Feature relationship analysis  
+- Distribution analysis
+- Correlation analysis
+- Missing-value analysis
+- Outlier investigation
+- Feature relationship analysis
 
-Key observations:
+Observations:
 
 - SalePrice exhibited strong right skew
-- Several variables had high predictive correlation
-- Strong multicollinearity existed between feature groups
-- Some apparent outliers were legitimate high-value properties and were retained
+- Several features showed strong correlation with SalePrice
+- High multicollinearity existed among feature groups
+- Identified outliers were investigated manually and retained if justified by other feature relationships
+
+Examples:
+
+```text
+GarageCars ↔ GarageArea
+YearBuilt ↔ GarageYrBlt
+GrLivArea ↔ TotRmsAbvGrd
+```
 
 ---
 
 # Preprocessing Pipeline
 
-A leakage-free preprocessing pipeline was developed.
-
-Implemented:
+Implemented a leakage-free preprocessing workflow.
 
 ### Missing Value Handling
 
-Different strategies were used depending on feature meaning:
+Different imputation strategies were used depending on feature semantics:
 
-- Median imputation
-- Mode imputation
-- Zero filling
-- "None" category handling
+Median:
 
-Training statistics only were used to prevent leakage.
+```text
+LotFrontage
+```
+
+Mode:
+
+```text
+MSZoning
+KitchenQual
+SaleType
+...
+```
+
+Zero-fill:
+
+```text
+GarageArea
+BsmtFinSF1
+TotalBsmtSF
+...
+```
+
+Category insertion:
+
+```text
+None
+```
+
+Training statistics only were used during preprocessing.
 
 ---
 
-### Ordinal Feature Mapping
+### Ordinal Mapping
 
-Quality-related features:
-
-```text
-Ex
-Gd
-TA
-Fa
-Po
-```
-
-were converted into ordered numerical scales.
+Quality-related features were converted into ordered numerical scales.
 
 Examples:
 
-- Kitchen Quality
-- Basement Quality
-- Exterior Condition
-- Garage Quality
+```text
+Ex > Gd > TA > Fa > Po
+```
+
+Applied to:
+
+- KitchenQual
+- FireplaceQu
+- GarageQual
+- Basement quality features
+- Exterior quality features
 
 ---
 
-### One Hot Encoding
+### One-Hot Encoding
 
-Categorical variables were encoded while preventing train-validation leakage.
-
-During development, a subtle bug was discovered:
-
-Separate calls to:
+Categorical variables were encoded using:
 
 ```python
-pd.get_dummies(..., drop_first=True)
+pd.get_dummies()
 ```
 
-created inconsistent feature spaces across datasets.
+Examples of encoded categorical features:
 
-This initially caused model performance to collapse:
+- Neighborhood
+- HouseStyle
+- Exterior1st
+- Exterior2nd
+- GarageType
+- GarageFinish
+- SaleType
+- MSZoning
+- MasVnrType
+
+A feature-space inconsistency issue was identified during development:
+
+Separate calls using:
+
+```python
+drop_first=True
+```
+
+generated mismatched encoded columns across train and validation datasets.
+
+Observed impact:
 
 ```text
 RMSE ≈ 760k
 R² << 0
 ```
 
-The issue was traced to different dropped categories and later corrected.
+Resolution:
+
+- Removed inconsistent encoding behavior
+- Rebuilt encoding pipeline using aligned feature spaces
 
 ---
 
 ### Feature Scaling
 
-Only numerical and ordinal variables were scaled.
+Applied:
 
-Binary one-hot encoded variables were intentionally left unchanged.
+```text
+StandardScaler
+```
+
+Scaled:
+
+- Numerical features
+- Ordinally mapped features
+
+Excluded:
+
+- One-hot encoded binary variables
 
 ---
 
 # Models Implemented
 
-Multiple regression approaches were trained and evaluated:
+Evaluated models:
 
-### Linear Regression
+1. Linear Regression
+2. Log-Transformed Linear Regression
+3. Decision Tree Regressor
+4. Random Forest Regressor
+5. XGBoost Regressor
 
-Baseline model.
+Validation results:
 
----
+| Model                    |   RMSE |    MAE |    R² |
+| ------------------------ | -----: | -----: | ----: |
+| Linear Regression        | 26,914 | 17,746 | 0.867 |
+| Linear Regression (logY) | 21,904 | 14,597 | 0.912 |
+| Random Forest            | 25,884 | 16,563 | 0.877 |
+| XGBoost                  | 29,667 | 17,279 | 0.839 |
+| Decision Tree            | 38,043 | 25,888 | 0.735 |
 
-### Log-Transformed Linear Regression
-
-Applied:
+Best individual model:
 
 ```text
-log(1 + SalePrice)
+Linear Regression + log-transformed target
 ```
 
-to reduce target skewness.
+Best overall model:
 
-This became the strongest individual model.
-
----
-
-### Decision Tree Regressor
-
-Explored nonlinear decision boundaries.
-
----
-
-### Random Forest Regressor
-
-Implemented ensemble tree learning.
-
----
-
-### XGBoost Regressor
-
-Tested gradient boosted decision trees.
+```text
+Stacked Ensemble
+```
 
 ---
 
 # Experimental Studies
 
-Beyond standard modeling, several experiments were conducted.
+## Decision Tree + Local Ridge Models
+
+Architecture:
+
+```text
+Decision Tree
+        ↓
+Quantile segmentation
+        ↓
+Local Ridge regressors
+```
+
+Objective:
+
+Determine whether local feature relationships outperform a single global model.
+
+Result:
+
+```text
+RMSE: 28,279
+R²: 0.853
+```
+
+Conclusion:
+
+Global relationships generalized better than segmented local models.
 
 ---
 
 ## Correlation-Based Feature Removal
 
-Investigated highly correlated features:
+Objective:
+
+Evaluate whether removing highly correlated features improves generalization and reduces redundancy.
+
+Strong correlations identified:
 
 ```text
-YearBuilt ↔ GarageYrBlt
 GarageCars ↔ GarageArea
+YearBuilt ↔ GarageYrBlt
 GrLivArea ↔ TotRmsAbvGrd
+TotalBsmtSF ↔ 1stFlrSF
 ```
 
-Hypothesis:
-
-Removing redundant information may improve generalization.
-
-Result:
-
-Minor improvement observed.
-
-Conclusion:
-
-Correlation alone is not sufficient justification for feature removal.
-
----
-
-## Decision Tree + Local Linear Models
-
-A custom hybrid architecture was explored.
-
-Pipeline:
+Candidate features:
 
 ```text
-Decision Tree
-        ↓
-Data segmentation
-        ↓
-Local Ridge regressors
+GarageCars
+GarageYrBlt
+TotRmsAbvGrd
+1stFlrSF
 ```
 
-Idea:
+Multiple combinations were tested.
 
-Different house categories may exhibit different local relationships.
+Best result obtained after removing:
+
+```text
+GarageCars
+GarageYrBlt
+```
 
 Result:
 
-Underperformed the global linear model.
+Before:
+
+```text
+RMSE: 21,904
+R²: 0.9121
+```
+
+After:
+
+```text
+RMSE: 21,789
+R²: 0.9130
+```
+
+Observation:
+
+A minor but measurable improvement was observed.
 
 Conclusion:
 
-The dataset favored a shared global relationship.
+Removing selected redundant variables slightly improved generalization. However, correlation alone was not sufficient justification for feature removal and required empirical validation.
 
 ---
 
-## Feature Ablation Study
+## Low-Correlation Feature Removal Study
 
-Low-correlation variables were removed and tested separately.
+Objective:
 
-Goal:
+Evaluate whether features with weak correlation to SalePrice contribute meaningful predictive information.
 
-Evaluate whether weakly correlated variables contribute meaningful signal.
+Features with:
+
+```text
+|correlation| < 0.2
+```
+
+were removed and tested separately.
+
+Examples:
+
+```text
+KitchenAbvGr
+BedroomAbvGr
+ScreenPorch
+PoolArea
+MoSold
+OverallCond
+```
+
+Result:
+
+Model performance degraded after removing low-correlation variables.
+
+Observation:
+
+Features with weak individual correlation may still contribute through interactions and nonlinear relationships.
+
+Conclusion:
+
+Low correlation alone was not sufficient evidence for feature removal.
 
 ---
 
 # Stacked Learning
 
-Final model combined predictions from multiple regressors.
+Implemented stacked learning using:
 
-Models used:
+Base models:
 
 - Log Linear Regression
 - Random Forest
-- Ridge meta-model
 
-This stacked architecture improved leaderboard performance:
+Meta model:
+
+- Ridge Regression
+
+Validation performance:
+
+```text
+RMSE : 21,701
+MAE  : 14,346
+R²   : 0.9137
+```
+
+Kaggle performance:
 
 ```text
 0.14956
@@ -286,49 +407,41 @@ This stacked architecture improved leaderboard performance:
 0.14362
 ```
 
-Leaderboard rank improved by more than **500 positions**.
-
----
-
-# Results
-
-| Model | Performance |
-|---|---:|
-| Linear Regression | RMSE: 26,914 |
-| Linear Regression (logY) | RMSE: 21,904 |
-| Random Forest | RMSE: 25,884 |
-| XGBoost | RMSE: 29,667 |
-| Decision Tree | RMSE: 38,043 |
-| Stacked Model | Kaggle RMSLE: 0.14362 |
-
-Best validation metrics:
+Leaderboard:
 
 ```text
-R²    : 0.913
-RMSE : 21,789
-MAE  : 14,586
+3406
+↓
+2885
 ```
 
+Improvement:
+
+```text
++521 positions
+```
+
+Observation:
+
+The ensemble improved both validation metrics and Kaggle performance over the best standalone model.
+
+Conclusion:
+
+Combining linear and nonlinear predictors improved generalization.
+
 ---
 
-# Major Takeaways
+# Key Findings
 
-This project reinforced several practical machine learning lessons:
-
-- Simpler models can outperform more complex architectures
-- Data leakage can silently invalidate results
-- Encoding mistakes can completely break a pipeline
-- Correlation does not imply feature redundancy
-- Validation metrics and leaderboard metrics may differ
-- Stacking can improve generalization
+- Log transformation significantly improved prediction performance
+- Linear Regression outperformed standalone tree-based models
+- Encoding inconsistencies can severely degrade performance
+- Correlation alone was insufficient for feature removal decisions
+- Combining linear and nonlinear predictors through stacking achieved the strongest overall performance
 
 ---
 
-# Tech Stack
-
-Python
-
-Libraries:
+# Libraries
 
 - pandas
 - numpy
@@ -339,16 +452,6 @@ Libraries:
 
 ---
 
-# Future Work
+# Dataset
 
-Potential improvements:
-
-- CatBoost / LightGBM
-- K-fold cross validation
-- Automated hyperparameter tuning
-- Advanced feature synthesis
-- Larger ensemble architectures
-
----
-
-Built as an end-to-end machine learning experimentation project.
+Kaggle House Prices: Advanced Regression Techniques
